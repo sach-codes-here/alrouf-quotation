@@ -1,0 +1,189 @@
+openapi: 3.0.3
+info:
+  title: Quotation Microservice
+  description: Calculates quotation line totals, grand totals, and generates bilingual email drafts.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8000
+
+paths:
+  /quote:
+    post:
+      operationId: create_quote
+      summary: Create a quotation and an email draft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteRequest'
+            examples:
+              example:
+                summary: Example request
+                value:
+                  customer_name: Acme Corp
+                  items:
+                    - description: Widget A
+                      unit_cost: 10.0
+                      margin_pct: 20.0
+                      qty: 5
+                    - description: Widget B
+                      unit_cost: 25.0
+                      margin_pct: 15.0
+                      qty: 3
+                  delivery_terms: FOB Destination, Net 30
+                  notes: Fragile items
+                  language: english
+      responses:
+        '200':
+          description: Quote calculated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteResponse'
+              examples:
+                example:
+                  summary: Example response
+                  value:
+                    line_items:
+                      - description: Widget A
+                        unit_cost: 10.0
+                        margin_pct: 20.0
+                        qty: 5
+                        line_total: 60.0
+                      - description: Widget B
+                        unit_cost: 25.0
+                        margin_pct: 15.0
+                        qty: 3
+                        line_total: 86.25
+                    grand_total: 146.25
+                    email_draft: "Subject: Quotation for Acme Corp\n\nDear Acme Corp, ..."
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+
+components:
+  schemas:
+    Language:
+      type: string
+      enum:
+        - english
+        - arabic
+      default: english
+
+    QuoteItemRequest:
+      type: object
+      properties:
+        description:
+          type: string
+          example: Widget A
+        unit_cost:
+          type: number
+          format: float
+          exclusiveMinimum: true
+          minimum: 0
+          example: 10.0
+        margin_pct:
+          type: number
+          format: float
+          minimum: 0
+          example: 20.0
+        qty:
+          type: integer
+          exclusiveMinimum: true
+          minimum: 0
+          example: 5
+      required:
+        - description
+        - unit_cost
+        - margin_pct
+        - qty
+
+    QuoteRequest:
+      type: object
+      properties:
+        customer_name:
+          type: string
+          example: Acme Corp
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/QuoteItemRequest'
+        delivery_terms:
+          type: string
+          example: FOB Destination, Net 30
+        notes:
+          type: string
+          default: ""
+          example: Fragile items
+        language:
+          $ref: '#/components/schemas/Language'
+      required:
+        - customer_name
+        - items
+        - delivery_terms
+
+    QuoteItemResponse:
+      type: object
+      properties:
+        description:
+          type: string
+        unit_cost:
+          type: number
+          format: float
+        margin_pct:
+          type: number
+          format: float
+        qty:
+          type: integer
+        line_total:
+          type: number
+          format: float
+      required:
+        - description
+        - unit_cost
+        - margin_pct
+        - qty
+        - line_total
+
+    QuoteResponse:
+      type: object
+      properties:
+        line_items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuoteItemResponse'
+        grand_total:
+          type: number
+          format: float
+        email_draft:
+          type: string
+      required:
+        - line_items
+        - grand_total
+        - email_draft
+
+    HTTPValidationError:
+      type: object
+      properties:
+        detail:
+          type: array
+          items:
+            type: object
+            properties:
+              loc:
+                type: array
+                items:
+                  oneOf:
+                    - type: string
+                    - type: integer
+              msg:
+                type: string
+              type:
+                type: string
+      required:
+        - detail
